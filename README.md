@@ -1,3 +1,5 @@
+https://github.com/user-attachments/assets/c3b9ee20-2c3e-461d-98fd-3c554e1be70e
+
 # SpecPilot
 
 **An AI engineering assistant that turns GitHub issues into reviewed pull requests — with specs, guardrails, and cost tracking.**
