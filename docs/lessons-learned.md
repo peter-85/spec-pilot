@@ -51,3 +51,19 @@ The pipeline for this issue was:
 - **Keep the spec review step for full-stack issues.** It is currently the only automated check on the frontend. Its cost is small next to a pull request that a human has to send back.
 - **Write frontend acceptance criteria that can be checked in code.** "The button label is Undo when the todo is completed" can be verified from the diff; "the user can undo a todo" is harder to check.
 - **Next step: frontend tests.** Adding a frontend test setup (for example, DOM tests for the todo list) would let the implementer catch these gaps itself, instead of relying on the reviewer.
+
+## Cost of one feature, end to end
+
+From the demo run (issue #45), every stage in GitHub Actions:
+
+| Stage | Model | Cost | Turns | Duration |
+| --- | --- | ---: | ---: | ---: |
+| Spec | Haiku 5.5 | $0.006 | 5 | 29 s |
+| Revise | Haiku 5.5 | $0.005 | 4 | 16 s |
+| Implement (Agent SDK) | Haiku 5.5 | $0.014 | 19 | 39 s |
+| Review | Sonnet 5.5 | $0.112 | 3 | 23 s |
+| **Total** | | **≈ $0.14** | | |
+
+- **The review is about 80% of the cost.** The three Haiku stages together cost about $0.025.
+- **With Sonnet for every stage, I estimate a feature at around $0.40–0.50.** Sonnet's prices are 20× Haiku's, partly offset by needing fewer turns. To be confirmed with a measured run.
+- **Next experiment:** run the review on Haiku, or without the subagent hop, and compare the review's quality and cost.
