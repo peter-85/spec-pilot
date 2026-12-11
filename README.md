@@ -76,6 +76,7 @@ spec-pilot/
 
 - **[Model comparison](docs/model-comparison.md)** — Haiku, Sonnet and Opus writing specs for real issues: quality scores, cost, latency, and the effect of prompt caching.
 - **[Cost report](docs/cost-report.md)** — average tokens, time and cost per model and task, generated from the usage log.
+- **[Context engineering](docs/context-engineering.md)** — project memory: how past specs, PRs, reviews and issues are chunked and embedded, and what indexing costs.
 
 _Coming later:_ impact of retrieval on spec quality, and cost savings from model routing.
 
