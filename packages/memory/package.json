@@ -1,0 +1,21 @@
+{
+  "name": "@spec-pilot/memory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/search.ts",
+  "scripts": {
+    "memory:setup": "node --env-file=.env src/setup-db.ts",
+    "memory:index": "node --env-file=.env src/index-repo.ts",
+    "memory:search": "node --env-file=.env src/search.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2"
+  }
+}
