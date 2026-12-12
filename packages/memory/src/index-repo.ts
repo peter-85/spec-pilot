@@ -32,7 +32,7 @@ const pulls = await listMergedPulls(repo);
 for (const pr of pulls) {
   chunks.push(...chunkPull(repo, pr));
   (await listReviews(repo, pr.number)).forEach((r, i) =>
-    chunks.push(...chunkReview(repo, r, i)),
+    chunks.push(...chunkReview(repo, r, i, pr.issue)),
   );
 }
 for (const issue of await listClosedIssues(repo))
@@ -41,8 +41,9 @@ for (const issue of await listClosedIssues(repo))
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
 // 2. Find what changed since the last run
+// A chunk also counts as changed if its date or topic is missing (rows from before those columns existed).
 const { rows } = await pool.query<{ id: string; content_hash: string }>(
-  "SELECT id, content_hash FROM memory_chunks WHERE repo = $1",
+  "SELECT id, CASE WHEN source_date IS NULL THEN '' ELSE content_hash END AS content_hash FROM memory_chunks WHERE repo = $1",
   [repo],
 );
 const existing = new Map(rows.map((r) => [r.id, r.content_hash]));
@@ -60,12 +61,13 @@ const { vectors, tokens } = changed.length
 
 for (const [i, c] of changed.entries()) {
   await pool.query(
-    `INSERT INTO memory_chunks (id, repo, kind, ref, title, url, content, content_hash, embedding, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+    `INSERT INTO memory_chunks (id, repo, kind, ref, title, url, content, content_hash, embedding, source_date, topic, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now())
      ON CONFLICT (id) DO UPDATE SET
        kind = EXCLUDED.kind, ref = EXCLUDED.ref, title = EXCLUDED.title, url = EXCLUDED.url,
        content = EXCLUDED.content, content_hash = EXCLUDED.content_hash,
-       embedding = EXCLUDED.embedding, updated_at = now()`,
+       embedding = EXCLUDED.embedding, source_date = EXCLUDED.source_date, topic = EXCLUDED.topic,
+       updated_at = now()`,
     [
       c.id,
       repo,
@@ -76,6 +78,8 @@ for (const [i, c] of changed.entries()) {
       c.content,
       hash(c.content),
       toVector(vectors[i]),
+      c.date,
+      c.topic,
     ],
   );
 }

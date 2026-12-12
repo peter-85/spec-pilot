@@ -11,8 +11,12 @@ export type Chunk = {
   ref: number;
   title: string;
   url: string;
+  date: string; // ISO date of the source (merged / closed / last committed)
+  topic: number | null; // the issue this chunk belongs to, for grouping
   content: string;
 };
+
+const day = (iso: string) => iso.slice(0, 10); // 2026-11-02T10:15:00Z -> 2026-11-02
 
 const MAX_CHARS = 4000; // one focused idea per chunk
 const OVERLAP_CHARS = 400; // repeated at the start of the next part, so context isn't cut mid-thought
@@ -101,8 +105,10 @@ export function chunkSpec(repo: string, spec: Spec): Chunk[] {
               ref: spec.number,
               title: `${title} — decision ${i + 1}`,
               url: spec.url,
+              date: spec.date,
+              topic: spec.number,
             },
-            `Past decision from ${title}:`,
+            `Past decision from ${title} (spec last updated ${day(spec.date)}):`,
             d,
           ),
         ),
@@ -118,8 +124,10 @@ export function chunkSpec(repo: string, spec: Spec): Chunk[] {
           ref: spec.number,
           title: `${title} — ${heading}`,
           url: spec.url,
+          date: spec.date,
+          topic: spec.number,
         },
-        `${title}, section "${heading}":`,
+        `${title}, section "${heading}" (spec last updated ${day(spec.date)}):`,
         body,
       ),
     );
@@ -135,8 +143,10 @@ export function chunkPull(repo: string, pr: PullRequest): Chunk[] {
       ref: pr.number,
       title: `PR #${pr.number}: ${pr.title}`,
       url: pr.url,
+      date: pr.date,
+      topic: pr.issue ?? pr.number,
     },
-    `Merged pull request #${pr.number} "${pr.title}":`,
+    `Pull request #${pr.number} "${pr.title}", merged ${day(pr.date)}${pr.issue ? `, for issue #${pr.issue}` : ""}:`,
     pr.body,
   );
 }
@@ -145,6 +155,7 @@ export function chunkReview(
   repo: string,
   review: Review,
   index: number,
+  topic: number | null,
 ): Chunk[] {
   return toChunks(
     {
@@ -153,8 +164,10 @@ export function chunkReview(
       ref: review.pr,
       title: `Review of PR #${review.pr}`,
       url: review.url,
+      date: review.date,
+      topic: topic ?? review.pr,
     },
-    `Code review findings on pull request #${review.pr}:`,
+    `Code review findings on pull request #${review.pr}, posted ${day(review.date)}:`,
     review.body,
   );
 }
@@ -167,8 +180,10 @@ export function chunkIssue(repo: string, issue: Issue): Chunk[] {
       ref: issue.number,
       title: `Issue #${issue.number}: ${issue.title}`,
       url: issue.url,
+      date: issue.date,
+      topic: issue.number,
     },
-    `Closed issue #${issue.number} "${issue.title}":`,
+    `Issue #${issue.number} "${issue.title}", closed ${day(issue.date)}:`,
     issue.body,
   );
 }
