@@ -4,6 +4,14 @@
       "command": "node",
       "args": ["${CLAUDE_PLUGIN_ROOT}/mcp-servers/github/dist/server.mjs"],
       "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" }
+    },
+    "specpilot-memory": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp-servers/memory/dist/server.mjs"],
+      "env": {
+        "MEMORY_DATABASE_URL": "${MEMORY_DATABASE_URL}",
+        "VOYAGE_API_KEY": "${VOYAGE_API_KEY}"
+      }
     }
   }
 }

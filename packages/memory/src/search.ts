@@ -4,32 +4,35 @@
 import { pool, toVector } from "./db.ts";
 import { embed } from "./embed.ts";
 
+// The MCP server imports everything from this one entry point.
+export { formatForAgent, groupByTopic, strength } from "./format.ts";
+
 export type MemoryHit = {
   kind: string;
   ref: number;
   topic: number | null; // the issue this chunk belongs to
   title: string;
   url: string;
-  date: string | null; // YYYY-MM-DD of the source (merged / closed / last committed)
+  date: string | null; // "YYYY-MM-DD HH:MM" UTC of the source (merged / closed / last committed)
   content: string;
   similarity: number; // 1 = same meaning, 0 = unrelated
 };
 
 export type SearchOptions = {
   limit?: number; // results returned
-  minSimilarity?: number; // noise floor measured at 0.236, weakest relevant at 0.287
+  minSimilarity?: number; // noise floor measured at 0.236; borderline-relevant results from 0.241
   maxPerTopic?: number; // so one issue can't fill every slot
 };
 
 export async function searchMemory(
   repo: string,
   query: string,
-  { limit = 5, minSimilarity = 0.27, maxPerTopic = 3 }: SearchOptions = {},
+  { limit = 5, minSimilarity = 0.25, maxPerTopic = 3 }: SearchOptions = {},
 ): Promise<MemoryHit[]> {
   const { vectors } = await embed([query], "query");
   // Fetch extra candidates, because the per-topic cap below throws some away.
   const { rows } = await pool.query<MemoryHit>(
-    `SELECT kind, ref, topic, title, url,to_char(source_date AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS date, content,
+    `SELECT kind, ref, topic, title, url, to_char(source_date AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS date, content,
             1 - (embedding <=> $1) AS similarity
        FROM memory_chunks
       WHERE repo = $2
@@ -54,11 +57,12 @@ export async function searchMemory(
 
 // CLI, for tuning:
 //   pnpm memory:search peter-85/to-do-app-node "duplicate todo title"
+//   pnpm memory:search peter-85/to-do-app-node "duplicate todo title" --all   (cap stays, no threshold)
 //   pnpm memory:search peter-85/to-do-app-node "duplicate todo title" --raw   (no threshold, no cap)
 if (process.argv[1]?.endsWith("search.ts")) {
   const args = process.argv.slice(2);
   const raw = args.includes("--raw"); // no threshold, no cap
-  const noThreshold = args.includes("--all"); // cap stays, threshold off
+  const all = args.includes("--all"); // cap stays, threshold off
   const [repo, ...words] = args.filter((a) => a !== "--raw" && a !== "--all");
   if (repo && words.length) {
     const hits = await searchMemory(
@@ -66,7 +70,7 @@ if (process.argv[1]?.endsWith("search.ts")) {
       words.join(" "),
       raw
         ? { limit: 8, minSimilarity: 0, maxPerTopic: Infinity }
-        : noThreshold
+        : all
           ? { limit: 8, minSimilarity: 0 }
           : { limit: 8 },
     );
@@ -74,7 +78,7 @@ if (process.argv[1]?.endsWith("search.ts")) {
     for (const h of hits) {
       const topic = h.topic && h.topic !== h.ref ? ` → issue #${h.topic}` : "";
       console.log(
-        `${h.similarity.toFixed(3)}  ${h.date ?? "????-??-??"}  [${h.kind} #${h.ref}${topic}] ${h.title}\n        ${h.url}`,
+        `${h.similarity.toFixed(3)}  ${h.date ?? "????-??-?? ??:??"}  [${h.kind} #${h.ref}${topic}] ${h.title}\n        ${h.url}`,
       );
     }
     await pool.end();
