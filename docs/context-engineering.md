@@ -155,8 +155,7 @@ section already states the final rule.
 
 ## Decisions taken from the measurements
 
-_Status: the cap of 3 per issue is in `search.ts`, but its default threshold is still 0.27. The MCP
-tool and the write-spec rules below are not built yet._
+_Status: search and the MCP tool are built. The write-spec rules below are not in the skill yet._
 
 **Implemented in search:**
 
