@@ -89,6 +89,7 @@ export function chunkSpec(repo: string, spec: Spec): Chunk[] {
 
   for (const { heading, body } of sections(spec.markdown)) {
     if (/^files likely affected$/i.test(heading)) continue; // code location: grep finds it better
+    if (/^precedents from project memory$/i.test(heading)) continue; // copies of other memory; indexing it would echo them
 
     if (/^decisions$/i.test(heading)) {
       // One chunk per decision: the most valuable memory for future specs.
