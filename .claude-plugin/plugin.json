@@ -1,6 +1,6 @@
 {
   "name": "specpilot",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Spec-driven development: issue → spec → implementation → review, with a GitHub MCP server.",
   "author": { "name": "Petar Georgiev" }
 }
