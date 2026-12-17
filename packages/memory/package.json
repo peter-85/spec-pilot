@@ -5,6 +5,7 @@
   "type": "module",
   "exports": "./src/search.ts",
   "scripts": {
+    "build": "node build.mjs",
     "memory:setup": "node --env-file=.env src/setup-db.ts",
     "memory:index": "node --env-file=.env src/index-repo.ts",
     "memory:search": "node --env-file=.env src/search.ts",
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@types/node": "^24.19.2",
     "@types/pg": "^8.23.1",
+    "esbuild": "^0.25.0",
     "typescript": "^7.0.2"
   }
 }

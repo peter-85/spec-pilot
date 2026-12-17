@@ -8,6 +8,7 @@ build/
 *.tsbuildinfo
 !mcp-servers/github/dist/
 !mcp-servers/memory/dist/
+!packages/memory/dist/
 
 # Test coverage
 coverage/
