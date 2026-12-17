@@ -10,7 +10,9 @@ SpecPilot turns GitHub issues into reviewed pull requests: issue → spec → pl
 
 - `agent/` — orchestration (spec writer, planner, implementer, reviewer) using the Claude Agent SDK
 - `mcp-servers/github/` — MCP server exposing GitHub issue and PR tools; `dist/server.mjs` is its committed bundle
+- `mcp-servers/memory/` — MCP server exposing `search_project_memory`; `dist/server.mjs` is its committed bundle
 - `packages/github/` — shared GitHub REST client (`@spec-pilot/github`), used by the agent and the MCP server
+- `packages/memory/` — project memory (`@spec-pilot/memory`): indexer and semantic search; `dist/index-repo.mjs` is the committed indexer bundle that other repositories' CI runs
 - `skills/` — Claude Code skills used by the agents
 - `agents/` — Claude Code subagents (`spec-reviewer` checks a branch against its spec)
 - `dashboard/` — React + TypeScript (Vite) dashboard
@@ -44,9 +46,18 @@ pnpm --filter @spec-pilot/agent spec <issue> [model] [--cache]   # write a spec 
 pnpm --filter @spec-pilot/agent cost                             # regenerate docs/cost-report.md
 pnpm --filter @spec-pilot/github-mcp-server start                # run the GitHub MCP server (stdio)
 pnpm --filter @spec-pilot/github-mcp-server build                # bundle it to mcp-servers/github/dist/server.mjs
+pnpm --filter @spec-pilot/mcp-memory build                       # bundle it to mcp-servers/memory/dist/server.mjs
+pnpm --filter @spec-pilot/memory build                           # bundle the indexer to packages/memory/dist/index-repo.mjs
 ```
 
-The only build is the MCP server bundle, which the plugin runs (an installed plugin has no `node_modules`). Whenever you change `mcp-servers/github/src/` or `packages/github/`, run the build and commit the updated `dist/server.mjs`. There is no lint step yet.
+The only builds are the committed bundles, which run where there is no `node_modules`: the MCP servers inside the installed plugin, and the indexer in other repositories' CI. Whenever you change a bundle's source, run its build and commit the updated file:
+
+- `mcp-servers/github/src/` or `packages/github/` → the GitHub MCP server
+- `mcp-servers/memory/src/`, or `search.ts` / `format.ts` in `packages/memory/src/` → the memory MCP server
+- `index-repo.ts`, `chunk.ts` or `sources.ts` in `packages/memory/src/` → the indexer
+- `db.ts` or `embed.ts` in `packages/memory/src/` → both
+
+There is no lint step yet.
 
 To try the server in the MCP Inspector, put it with its `GITHUB_TOKEN` in a local `inspector.config.json` (gitignored, never commit it) and run `pnpm dlx @modelcontextprotocol/inspector --config inspector.config.json --server github`. Use `pnpm dlx`, not `npx`: npm refuses to run in this repo because `devEngines` requires pnpm.
 
