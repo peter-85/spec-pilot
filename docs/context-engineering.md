@@ -53,6 +53,11 @@ and lost the end of two long PR descriptions.
 
 Target: `peter-85/to-do-app-node`.
 
+The indexer runs in that repository's CI. It does a sparse checkout of spec-pilot's
+`packages/memory/dist/` and runs the committed bundle, `index-repo.mjs`, with plain Node: no pnpm and
+no `pnpm install`. The bundle includes its one dependency, `pg`, and reads `MEMORY_DATABASE_URL`,
+`VOYAGE_API_KEY` and `GITHUB_TOKEN` from the environment.
+
 | Run | Chunks | Embedded | Unchanged | Removed | Tokens |
 |---|---|---|---|---|---|
 | First index | 115 | 115 | 0 | 0 | 25,212 |
