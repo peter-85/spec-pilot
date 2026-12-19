@@ -12,22 +12,7 @@ SpecPilot explores how AI agents can speed up the software development lifecycle
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A[GitHub issue<br/>labeled 'specpilot'] --> B[Spec writer]
-    B --> C[Planner agent]
-    C --> D[Implementer agent<br/>new branch]
-    D --> E[Tests + lint]
-    E -->|pass| F[Pull request]
-    E -->|fail| D
-    F --> G[Reviewer agent in CI]
-    G --> H[Human approval]
-    H --> I[Merge]
-    B & C & D & G -.-> J[(Run + cost log)]
-    J --> K[Dashboard]
-```
-
-1. **Issue → Spec.** A short, informal issue becomes a structured spec: goal, requirements, acceptance criteria, affected files, and what's out of scope.
+1. **Issue → Spec.** A short, informal issue becomes a structured spec: goal, requirements, acceptance criteria, affected files, and what's out of scope. The spec writer first searches project memory (past specs, decisions, PRs and reviews) so the new spec stays consistent with what was already decided.
 2. **Spec → Code.** An agent plans the work and implements it on a new branch, running tests after every change.
 3. **Code → Pull request.** The agent opens a PR linked to the issue and the spec.
 4. **Review.** A reviewer agent checks the PR against the spec's acceptance criteria and comments in CI.
@@ -43,16 +28,17 @@ Issues leave decisions open, and agents fill gaps with guesses. Writing a spec f
 ```
 spec-pilot/
 ├── agent/          # Orchestration: spec writer, planner, implementer, reviewer (Claude Agent SDK)
-├── mcp-servers/    # Reusable MCP servers (GitHub; Jira planned)
-├── packages/       # Shared libraries, e.g. the GitHub REST client
+├── mcp-servers/    # MCP servers: GitHub, project memory (Jira planned)
+├── packages/       # Shared libraries: GitHub REST client, project memory (indexer + search)
 ├── skills/         # Claude Code skills: write-spec, revise-spec, implement-from-spec
 ├── agents/         # Claude Code subagents: spec-reviewer
-├── .claude-plugin/ # Packages skills, subagents and the MCP server as a Claude Code plugin
-├── dashboard/      # React + TypeScript dashboard for runs, specs, and costs
-└── docs/           # Model comparisons, lessons learned, context engineering results
+├── .claude-plugin/ # Packages skills, subagents and MCP servers as a Claude Code plugin
+└── docs/           # Model comparisons, lessons learned, context engineering, cost report
 ```
 
-**Tech stack:** TypeScript, Node.js, Claude Agent SDK, Anthropic API, Model Context Protocol (MCP), GitHub Actions, SQLite → Postgres + pgvector, AWS (Lambda, Bedrock), Ollama, React.
+A React + TypeScript dashboard for runs, specs and costs is planned for Phase 7.
+
+**Tech stack:** TypeScript, Node.js, Claude Agent SDK, Anthropic API, Model Context Protocol (MCP), GitHub Actions, SQLite (usage log), PostgreSQL + pgvector and Voyage AI embeddings (project memory). Planned: AWS (Lambda, Bedrock), Ollama, React.
 
 ## Roadmap
 
@@ -61,16 +47,18 @@ spec-pilot/
 - [x] **Phase 2** — GitHub MCP server
 - [x] **Phase 3** — Claude Code skills, hooks, subagents; spec-driven workflow
 - [x] **Phase 4** — Autonomous agent triggered by issue labels; AI review in CI; guardrails
-- [ ] **Phase 5** — Context engineering with RAG (pgvector) + before/after results
+- [ ] **Phase 5** — Context engineering with RAG (pgvector) + before/after results _(in progress: project memory is indexed, searchable and used by write-spec; before/after results next)_
 - [ ] **Phase 6** — AWS deployment + routing simple tasks to a local open-weight model
 - [ ] **Phase 7** — Dashboard, demo video, write-up
 
 ## Guardrails
 
-- Max cost per run and max files changed per run
-- Agent stops if tests keep failing
+- Max cost and max turns per implement run (`--max-budget`, `--max-turns`)
+- The agent's tools are restricted, and it never pushes
+- Agent stops and reports why if tests still fail after three attempts
 - Human approval required before merge
 - API keys stored as secrets, never in code
+- Planned: max files changed per run
 
 ## Results
 
@@ -82,7 +70,7 @@ _Coming later:_ impact of retrieval on spec quality, and cost savings from model
 
 ## Getting started
 
-**Requirements:** Node.js 24+ (runs TypeScript directly; the only build step bundles the MCP server) and pnpm.
+**Requirements:** Node.js 24+ (runs TypeScript directly; the only builds are the committed bundles of the MCP servers and the memory indexer) and pnpm.
 
 ```bash
 pnpm install
@@ -104,10 +92,29 @@ The spec is saved to `agent/specs/issue-3.<model>.md`, and the call's tokens and
 pnpm --filter @spec-pilot/agent cost   # writes docs/cost-report.md
 ```
 
-**Or use only the GitHub MCP server** in Claude Code or any MCP client. It exposes `list_issues`, `get_issue`, `add_comment`, `create_branch` and `create_pull_request`:
+**Implement an approved spec** non-interactively (this is what CI runs). The model comes from `--model`, else the issue's `model:haiku|sonnet|opus` label, else Sonnet:
+
+```bash
+node --env-file=agent/.env agent/src/implement/run.ts --issue 12 --repo <path-to>/to-do-app-node [--max-budget 1] [--max-turns 60]
+```
+
+The agent writes its plan, summary (or the reason it was blocked) and a `result.json` with cost and turns to `<repo>/.specpilot-out/`.
+
+**Build project memory** for a repository. Copy `packages/memory/.env.example` to `packages/memory/.env` and add `MEMORY_DATABASE_URL` (PostgreSQL with pgvector), `VOYAGE_API_KEY` and `GITHUB_TOKEN`, then:
+
+```bash
+pnpm --filter @spec-pilot/memory memory:setup                              # create the schema once
+pnpm --filter @spec-pilot/memory memory:index peter-85/to-do-app-node      # embed new or changed chunks
+pnpm memory:search peter-85/to-do-app-node "duplicate todo title"          # try a search
+```
+
+In the target repository's CI, the indexer runs from the committed bundle `packages/memory/dist/index-repo.mjs` with plain Node, without installing anything. See [Context engineering](docs/context-engineering.md).
+
+**Or use only the MCP servers** in Claude Code or any MCP client. The GitHub server exposes `list_issues`, `get_issue`, `add_comment`, `create_branch` and `create_pull_request`; the memory server exposes `search_project_memory`:
 
 ```bash
 claude mcp add github -e GITHUB_TOKEN=<your-token> -- node <path-to>/spec-pilot/mcp-servers/github/dist/server.mjs
+claude mcp add memory -e MEMORY_DATABASE_URL=<url> -e VOYAGE_API_KEY=<key> -- node <path-to>/spec-pilot/mcp-servers/memory/dist/server.mjs
 ```
 
 For the full workflow in Claude Code, install the plugin instead (see [Claude Code plugin](#claude-code-plugin)).
@@ -121,7 +128,7 @@ pnpm typecheck
 
 ## Claude Code plugin
 
-SpecPilot is also a [Claude Code](https://code.claude.com) plugin. One install gives you the spec-driven skills (`write-spec`, `revise-spec`, `implement-from-spec`), the `spec-reviewer` subagent, and the GitHub MCP server, in every project you open.
+SpecPilot is also a [Claude Code](https://code.claude.com) plugin. One install gives you the spec-driven skills (`write-spec`, `revise-spec`, `implement-from-spec`), the `spec-reviewer` subagent, the GitHub MCP server, and the project memory MCP server, in every project you open.
 
 ### 1. Create a GitHub token
 
@@ -152,6 +159,8 @@ export GITHUB_TOKEN="github_pat_..."
 
 Then **open a new terminal**. Terminals and apps (like VS Code) that were already open don't see the new variable until they restart.
 
+**Optional: project memory.** To let `write-spec` search past specs, decisions and PRs, set `MEMORY_DATABASE_URL` and `VOYAGE_API_KEY` the same way, and index the repository (see [Getting started](#getting-started)). Without them the memory server doesn't connect, and `write-spec` works without memory.
+
 ### 3. Install
 
 From a terminal:
@@ -174,7 +183,7 @@ When asked for a scope, choose **user scope** to use SpecPilot in every project.
 
 ### 4. Check it works
 
-- `/mcp` shows `plugin:specpilot:github-specpilot` as **Connected**.
+- `/mcp` shows `plugin:specpilot:github-specpilot` as **Connected** (and `plugin:specpilot:specpilot-memory`, if you set up project memory).
 - Typing `/specpilot:` lists the three skills.
 
 If the server isn't connected, `GITHUB_TOKEN` is usually missing from the environment Claude Code was started in: check with `echo %GITHUB_TOKEN%` (cmd), `echo $env:GITHUB_TOKEN` (PowerShell) or `echo $GITHUB_TOKEN` (bash), and restart from a new terminal.
@@ -185,7 +194,7 @@ Run these in the project you want to work on, not in the SpecPilot repo. Plugin 
 
 | Step      | Command                                                                     | What it does                                                                                                                                                     |
 | --------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Spec   | `/specpilot:write-spec 12`                                                  | Reads issue #12 and the code it touches, then writes `specs/issue-12.md`. Every open question has a proposed answer and a blocking flag.                         |
+| 1. Spec   | `/specpilot:write-spec 12`                                                  | Reads issue #12, project memory and the code it touches, then writes `specs/issue-12.md`. Every open question has a proposed answer and a blocking flag.        |
 | 2. Decide | `/specpilot:revise-spec 12 Q1: full timestamp. Q2: accept proposed.`        | Applies your answers, records them under Decisions, and sets `Status: approved` when no blocking questions remain.                                               |
 | 3. Build  | `/specpilot:implement-from-spec 12`                                         | Refuses draft specs. Shows a plan and waits for approval, then implements on branch `specpilot/issue-12`, adds tests, runs the suite, and commits. Never pushes. |
 | 4. Review | _"Use the spec-reviewer subagent to review this branch against issue #12."_ | A read-only reviewer with a fresh context checks the branch against the spec's acceptance criteria, decisions, and scope.                                        |
@@ -200,16 +209,19 @@ spec-pilot/
 ├── .claude-plugin/
 │   ├── plugin.json          # name and version
 │   └── marketplace.json     # makes this repo installable as a plugin source
-├── .mcp.json                # starts mcp-servers/github/dist/server.mjs with GITHUB_TOKEN
+├── .mcp.json                # starts both MCP servers' dist/server.mjs with their env variables
 ├── skills/                  # write-spec, revise-spec, implement-from-spec
 └── agents/                  # spec-reviewer
 ```
 
-`dist/server.mjs` is a single-file bundle (esbuild), committed because an installed plugin doesn't include `node_modules`.
+Each server's `dist/server.mjs` is a single-file bundle (esbuild), committed because an installed plugin doesn't include `node_modules`.
 
 ### Releasing a change
 
-1. If the MCP server or `packages/github` changed, rebuild: `pnpm --filter @spec-pilot/github-mcp-server build`, and commit `dist/server.mjs`.
+1. If a bundle's source changed, rebuild it and commit the updated file:
+   - `mcp-servers/github/src/` or `packages/github/` → `pnpm --filter @spec-pilot/github-mcp-server build`
+   - `mcp-servers/memory/src/` or `packages/memory/src/` (`search.ts`, `format.ts`, `db.ts`, `embed.ts`) → `pnpm --filter @spec-pilot/mcp-memory build`
+   - `packages/memory/src/` (`index-repo.ts`, `chunk.ts`, `sources.ts`, `db.ts`, `embed.ts`) → `pnpm --filter @spec-pilot/memory build`
 2. Increase `version` in `.claude-plugin/plugin.json`.
 3. Commit and push.
 4. In Claude Code, update the plugin from `/plugin`, then restart.
