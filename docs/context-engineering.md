@@ -160,7 +160,7 @@ section already states the final rule.
 
 ## Decisions taken from the measurements
 
-_Status: search and the MCP tool are built. The write-spec rules below are not in the skill yet._
+_Status: search, the MCP tool and the write-spec rules below are all implemented._
 
 **Implemented in search:**
 
